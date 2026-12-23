@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>atc</title>
+<style>
+:root{--bg:#04100a;--fg:#5dff9b;--dim:#2c8f55;--low:#0d2a1a;--warn:#ffd166;--bad:#ff6b6b}
+[data-theme=amber]{--bg:#120b02;--fg:#ffb841;--dim:#a06a1a;--low:#2e1e08;--warn:#fff0a0;--bad:#ff6b4a}
+[data-theme=white]{--bg:#0b0c0e;--fg:#e8ecef;--dim:#8a9298;--low:#23272b;--warn:#ffd166;--bad:#ff6b6b}
+[data-theme=c64]{--bg:#352879;--fg:#b9aeff;--dim:#8678d6;--low:#46389a;--warn:#eeee77;--bad:#ff7777}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg)}
+body{color:var(--fg);font:15px/1.3 "Droid Sans Mono","Roboto Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;user-select:none;-webkit-user-select:none}
+#app{height:100vh;height:100dvh;display:grid;grid-template:auto auto auto minmax(60px,1fr) auto/1fr;grid-template-areas:"h" "r" "m" "l" "c";gap:6px;
+ padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+header{grid-area:h;display:flex;align-items:center;gap:8px;min-width:0}
+#stat{flex:1;display:flex;flex-wrap:wrap;gap:0 12px;font-size:14px;color:var(--dim);min-width:0}
+#stat b{color:var(--fg)}
+button{font:inherit;color:var(--fg);background:var(--low);border:1px solid var(--dim);border-radius:3px;min-height:44px;padding:2px 6px;touch-action:manipulation}
+button:active{background:var(--fg);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+button[disabled]{color:var(--dim);background:transparent;border-color:var(--low)}
+button.aan{background:var(--fg);color:var(--bg)}
+#radarwrap{grid-area:r;position:relative;min-height:0}
+#bar{position:absolute;left:0;right:0;top:-3px;height:2px;background:var(--low)}#bar i{display:block;height:100%;width:0;background:var(--dim)}
+canvas{display:block;width:100%;touch-action:none}
+#msg{grid-area:m;min-height:20px;font-size:14px;text-align:center}
+#msg.bad{color:var(--bad);font-weight:700}
+#list{grid-area:l;overflow:auto;min-height:0;display:grid;gap:4px;align-content:start;grid-auto-rows:max-content}
+#list button{min-height:38px;text-align:left;display:grid;grid-template-columns:3.2em 1fr auto;gap:8px;align-items:center;font-size:14px}
+#list button b{font-size:17px}
+#list button.sel{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+#list button.warn{border-color:var(--warn);color:var(--warn)}
+#list .sub{color:var(--dim);font-size:12px}
+#list button.sel .sub{color:var(--dim)}
+#list .empty{color:var(--dim);font-size:14px;padding:6px 2px}
+#cmd{grid-area:c;display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start}
+#compass{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+#compass button{font-size:20px;padding:0}
+#right{display:grid;gap:4px}
+#alts{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#alts button{min-height:40px;font-size:17px;padding:0}
+#alts button.now{text-decoration:underline;text-underline-offset:3px}
+#extra{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
+#extra button{min-height:40px;font-size:13px}
+#who{font-size:12px;color:var(--dim);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
+#who b{color:var(--fg)}
+#typed{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--bg);border:1px solid var(--fg);padding:6px 12px;font-size:16px;z-index:3}
+#typed[hidden]{display:none}
+#paneel{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));z-index:4}
+#paneel>div{max-width:560px;margin:auto}
+#paneel[hidden]{display:none}
+h1,h2{font-size:22px;margin-bottom:12px}h2{font-size:16px;margin:20px 0 8px}
+#paneel p{margin:8px 0}
+#paneel table{width:100%;border-collapse:collapse}#paneel td{padding:5px 0;border-bottom:1px solid var(--low);vertical-align:top}#paneel td:last-child{text-align:right}
+#paneel pre{color:var(--dim);font-size:13px;margin:8px 0;white-space:pre-wrap}
+.keus{display:grid;gap:6px}.keus button{text-align:left}
+#paneel button small{display:block;color:var(--dim);font-size:12px}
+#paneel button.aan small{color:var(--bg)}
+.rij{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vol{width:100%;margin-top:8px}
+.big{font-size:18px;font-weight:700;color:var(--bad);margin:8px 0}
+body.scan::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px)}
+body.boom #app{animation:boom .4s}
+@keyframes boom{0%,100%{background:var(--bg)}30%{background:var(--bad)}}
+@media (orientation:landscape) and (max-height:620px){
+ #app{grid-template:auto 1fr auto auto/minmax(0,1.35fr) minmax(250px,1fr);grid-template-areas:"h h" "r l" "r m" "r c";column-gap:12px}
+ #radarwrap{display:flex;align-items:center;justify-content:center}
+ #list button{min-height:0;padding:3px 6px;font-size:13px;line-height:1.2}#list button b{font-size:15px}
+ button{min-height:36px}#alts button,#extra button{min-height:32px}#compass{grid-template-columns:repeat(3,38px)}#compass button{min-height:36px}
+}
+@media (min-width:700px) and (min-height:700px){body{font-size:17px}#compass{grid-template-columns:repeat(3,56px)}#compass button{min-height:52px}#alts button,#extra button{min-height:48px}#list button{font-size:16px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header><div id="stat"></div><button id="bplay" aria-label="Pause">❚❚</button><button id="bmenu">Menu</button></header>
+ <div id="radarwrap"><div id="bar"><i></i></div><canvas id="c" aria-label="Radar screen"></canvas></div>
+ <div id="msg" role="status"></div>
+ <div id="list"></div>
+ <div id="cmd">
+  <div id="compass"></div>
+  <div id="right"><div id="who"></div><div id="alts"></div><div id="extra"></div></div>
+ </div>
+</div>
+<div id="typed" hidden></div>
+<div id="paneel" hidden><div></div></div>
+<script>
+'use strict';
+/* ---------- Airspaces (game files, as in BSD atc: x,y from the top left; directions wedcxzaq) ---------- */
+const MAPS={
+ easy:{name:'Easy',info:'15 × 15, one airport, one beacon. A new plane every 8 updates.',w:15,h:15,update:6,newplane:8,
+  exits:[[7,0,'x'],[14,7,'a'],[7,14,'w'],[0,7,'d']],beacons:[[7,7]],airports:[[11,10,'w']],
+  lines:[[[7,1],[7,6]],[[7,8],[7,13]],[[1,7],[6,7]],[[8,7],[13,7]]]},
+ default:{name:'Default',info:'The original BSD airspace: 30 × 21, two airports, two beacons, eight exits. A new plane every 5 updates. Best played in landscape.',w:30,h:21,update:5,newplane:5,
+  exits:[[12,0,'x'],[29,0,'z'],[29,7,'a'],[29,17,'a'],[9,20,'e'],[0,13,'d'],[0,7,'d'],[0,0,'c']],beacons:[[12,7],[12,17]],airports:[[20,15,'w'],[20,18,'d']],
+  lines:[[[1,1],[6,6]],[[12,1],[12,6]],[[13,7],[28,7]],[[28,1],[13,16]],[[1,13],[11,13]],[[12,8],[12,16]],[[11,18],[10,19]],[[13,17],[28,17]],[[1,7],[11,7]]]},
+ crossfire:{name:'Crossfire',info:'26 × 20, two airports facing each other, three beacons, eight exits. A new plane every 4 updates, and the clock runs faster.',w:26,h:20,update:4,newplane:4,
+  exits:[[0,0,'c'],[13,0,'x'],[25,0,'z'],[25,10,'a'],[25,19,'q'],[13,19,'w'],[0,19,'e'],[0,10,'d']],beacons:[[7,5],[13,10],[18,14]],airports:[[7,14,'d'],[19,5,'a']],
+  lines:[[[1,1],[9,9]],[[13,1],[13,9]],[[24,1],[16,9]],[[24,10],[14,10]],[[24,18],[16,10]],[[13,18],[13,11]],[[1,18],[9,10]],[[1,10],[12,10]]]}
+};
+const DIRK='wedcxzaq',DX=[0,1,1,1,0,-1,-1,-1],DY=[-1,-1,0,1,1,1,0,-1];
+const ARROW=['↑','↗','→','↘','↓','↙','←','↖'],APSYM={0:'^',2:'>',4:'v',6:'<'};
+const SPEED={relaxed:1.6,normal:1,fast:.7,turns:0};
+
+/* ---------- Storage ---------- */
+const $=i=>document.getElementById(i),KEY='atc.v1';
+let D={set:{theme:'green',scan:true,sound:true,vibrate:true,speed:'normal',map:'easy'},hi:{},st:{games:0,safe:0,updates:0},game:null};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)D={set:{...D.set,...s.set},hi:s.hi||{},st:{...D.st,...s.st},game:s.game||null}}catch(e){}
+const S=D.set;let G=D.game;
+const save=()=>{D.game=G&&!G.over?G:null;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+
+/* ---------- Rules ---------- */
+function rnd(){let t=(G.rng=(G.rng+0x6D2B79F5)>>>0);t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+const randi=n=>Math.floor(rnd()*n);
+const M=()=>MAPS[G.map];
+const dirOf=k=>DIRK.indexOf(k);
+const exitAt=(x,y)=>M().exits.findIndex(e=>e[0]===x&&e[1]===y);
+const airportAt=(x,y)=>M().airports.findIndex(a=>a[0]===x&&a[1]===y);
+const destName=d=>d.k==='E'?`exit ${d.n}`:`airport ${d.n}`;
+const destShort=d=>(d.k==='E'?'E':'A')+d.n;
+function newGame(map){
+ G={map,t:0,safe:0,planes:[],letter:0,over:null,rng:(Math.random()*4294967296)>>>0,log:[]};
+ D.st.games++;addPlane();
+}
+function addPlane(){
+ const m=M();if(G.planes.length>=26)return null;
+ const used=new Set(G.planes.map(p=>p.id.toUpperCase()));let id=null;
+ for(let i=0;i<26;i++){const c=String.fromCharCode(65+(G.letter+i)%26);if(!used.has(c)){id=c;G.letter=(G.letter+i+1)%26;break}}
+ if(!id)return null;
+ const nE=m.exits.length,nA=m.airports.length,o=randi(nE+nA),from=o<nE?{k:'E',n:o}:{k:'A',n:o-nE};
+ let d;do{const r=randi(nE+nA);d=r<nE?{k:'E',n:r}:{k:'A',n:r-nE}}while(d.k===from.k&&d.n===from.n);
+ const jet=randi(2)===0,p={id:jet?id:id.toLowerCase(),jet,dest:d,from,tdir:null,circle:0,delay:null,fuel:(m.w+m.h)*3,holding:false};
+ if(from.k==='E'){const e=m.exits[from.n];Object.assign(p,{x:e[0],y:e[1],dir:dirOf(e[2]),alt:7,talt:7});
+  if(G.planes.some(q=>!q.holding&&Math.abs(q.alt-7)<=1&&Math.max(Math.abs(q.x-p.x),Math.abs(q.y-p.y))<=2))return null}
+ else{const a=m.airports[from.n];Object.assign(p,{x:a[0],y:a[1],dir:dirOf(a[2]),alt:0,talt:0,holding:true})}
+ G.planes.push(p);return p;
+}
+function fail(msg){G.over={msg,t:G.t,safe:G.safe};return msg}
+/* One update of the clock. Returns a list of events for sound and messages. */
+function tick(){
+ const m=M(),ev=[];G.t++;D.st.updates++;
+ for(const p of [...G.planes]){
+  if(p.holding){if(p.talt>0)p.holding=false;else continue}
+  if(!p.jet&&G.t%2)continue;                                   // props move every other update
+  if(--p.fuel<0){ev.push({k:'crash',msg:fail(`Plane ${p.id} ran out of fuel.`)});return ev}
+  if(p.delay){const b=m.beacons[p.delay.b];if(p.x===b[0]&&p.y===b[1]){
+   if(p.delay.circle){p.circle=p.delay.circle;p.tdir=null}else{p.tdir=p.delay.dir;p.circle=0}p.delay=null;ev.push({k:'beacon',p})}}
+  if(p.circle)p.dir=(p.dir+2*p.circle+8)%8;                    // circling: 90° every move
+  else if(p.tdir!==null&&p.tdir!==p.dir){const d=(p.tdir-p.dir+8)%8;p.dir=(p.dir+(d<=4?Math.min(d,2):-Math.min(8-d,2))+8)%8;if(p.dir===p.tdir)p.tdir=null}
+  if(p.alt<p.talt)p.alt++;else if(p.alt>p.talt)p.alt--;
+  const ox=p.x,oy=p.y;p.x+=DX[p.dir];p.y+=DY[p.dir];
+  if(p.x<0||p.y<0||p.x>=m.w||p.y>=m.h){
+   const e=exitAt(ox,oy);let msg;
+   if(e<0)msg=`Plane ${p.id} left the arena illegally.`;
+   else if(!(p.dest.k==='E'&&p.dest.n===e))msg=`Plane ${p.id} left via exit ${e}, but was cleared for ${destName(p.dest)}.`;
+   else msg=`Plane ${p.id} left via exit ${e} at altitude ${p.alt}, not 9.`;
+   ev.push({k:'crash',msg:fail(msg)});return ev}
+  const e=exitAt(p.x,p.y);
+  if(e>=0&&p.dest.k==='E'&&p.dest.n===e&&p.alt===9){G.planes.splice(G.planes.indexOf(p),1);G.safe++;D.st.safe++;ev.push({k:'safe',p,how:`left via exit ${e}`});continue}
+  if(p.alt===0){const a=airportAt(p.x,p.y);
+   if(a>=0&&p.dest.k==='A'&&p.dest.n===a&&p.dir===dirOf(m.airports[a][2])){G.planes.splice(G.planes.indexOf(p),1);G.safe++;D.st.safe++;ev.push({k:'safe',p,how:`landed at airport ${a}`});continue}
+   const msg=a<0?`Plane ${p.id} crashed into the ground.`:!(p.dest.k==='A'&&p.dest.n===a)?`Plane ${p.id} landed at airport ${a}, but was cleared for ${destName(p.dest)}.`:`Plane ${p.id} landed at airport ${a} going the wrong way.`;
+   ev.push({k:'crash',msg:fail(msg)});return ev}
+ }
+ const air=G.planes.filter(p=>!p.holding);
+ for(let i=0;i<air.length;i++)for(let j=i+1;j<air.length;j++){const a=air[i],b=air[j];
+  if(a.alt===b.alt&&Math.abs(a.x-b.x)<=1&&Math.abs(a.y-b.y)<=1){ev.push({k:'crash',msg:fail(`Planes ${a.id} and ${b.id} collided.`)});return ev}}
+ if(G.t%m.newplane===0){const p=addPlane();if(p)ev.push({k:'new',p})}
+ return ev;
+}
+/* danger: planes that would be too close after one more move at their current course */
+function danger(){
+ const s=new Set(),air=G.planes.filter(p=>!p.holding);
+ for(let i=0;i<air.length;i++)for(let j=i+1;j<air.length;j++){const a=air[i],b=air[j];
+  if(Math.abs(a.alt-b.alt)<=1&&Math.abs(a.x-b.x)<=3&&Math.abs(a.y-b.y)<=3){s.add(a.id);s.add(b.id)}}
+ return s;
+}
+/* commands */
+function cmdAlt(p,a){a=Math.max(0,Math.min(9,a));p.talt=a}
+function cmdTurn(p,dir,beacon){if(p.holding)return;if(beacon!=null)p.delay={b:beacon,dir};else{p.tdir=dir===p.dir?null:dir;p.circle=0;p.delay=null}}
+function cmdCircle(p,c,beacon){if(p.holding)return;if(beacon!=null)p.delay={b:beacon,circle:c};else{p.circle=c;p.tdir=null;p.delay=null}}
+function cmdKeep(p){p.tdir=null;p.circle=0;p.delay=null}
+/* The original typed commands: <plane> a <alt> | a c<n> | a d<n>; t <w e d c x z a q | l r L R>; c <l r>; optional "a b<n>" or "@ b<n>" */
+function parse(s){
+ s=s.replace(/\s+/g,'');if(s.length<2)return 'Type a plane, then a command.';
+ const p=G.planes.find(q=>q.id.toLowerCase()===s[0].toLowerCase());if(!p)return `There is no plane ${s[0]}.`;
+ let r=s.slice(1),beacon=null;
+ const at=r.slice(1).match(/^(.*?)(?:a|@)b(\d)$/i);
+ if(at&&r[0].toLowerCase()!=='a'){r=r[0]+at[1];beacon=+at[2];if(beacon>=M().beacons.length)return `There is no beacon ${beacon}.`}
+ const c=r[0].toLowerCase(),arg=r.slice(1);
+ if(c==='a'){let m;
+  if((m=arg.match(/^(\d)$/)))cmdAlt(p,+m[1]);
+  else if((m=arg.match(/^[c+](\d)$/i)))cmdAlt(p,p.talt+ +m[1]);
+  else if((m=arg.match(/^[d-](\d)$/i)))cmdAlt(p,p.talt-m[1]);
+  else return 'Altitude: a and a number 0-9, or c/d and a number.';
+  return `${p.id}: altitude ${p.talt}`}
+ if(c==='t'){if(p.holding)return `${p.id} is holding at the airport. Give it an altitude first.`;
+  let d=-1;const k=arg;
+  if(k.length===1&&DIRK.includes(k.toLowerCase())&&!'lrLR'.includes(k))d=dirOf(k.toLowerCase());
+  else{const base=p.tdir??p.dir;if(k==='l')d=(base+7)%8;else if(k==='r')d=(base+1)%8;else if(k==='L')d=(base+6)%8;else if(k==='R')d=(base+2)%8}
+  if(d<0||arg.length!==1)return 'Turn: t and one of w e d c x z a q, or l r L R.';
+  cmdTurn(p,d,beacon);return `${p.id}: turn ${ARROW[d]}${beacon!=null?' at beacon '+beacon:''}`}
+ if(c==='c'){if(p.holding)return `${p.id} is holding at the airport.`;
+  const k=arg.toLowerCase();if(k!=='l'&&k!=='r')return 'Circle: c and l or r.';
+  cmdCircle(p,k==='l'?-1:1,beacon);return `${p.id}: circle ${k==='l'?'left':'right'}${beacon!=null?' at beacon '+beacon:''}`}
+ return 'Commands: a (altitude), t (turn), c (circle).';
+}
+
+/* ---------- Sound ---------- */
+let ac;
+function audio(){if(!S.sound)return null;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}catch(e){return null}}
+function beep(f,t=.06,to=f,type='square',v=.04){const a=audio();if(!a)return;try{const o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+t);
+ g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0005,n+t);o.connect(g).connect(a.destination);o.start();o.stop(n+t)}catch(e){}}
+function boom(){const a=audio();if(!a)return;try{const n=a.currentTime,len=a.sampleRate|0,b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+ s.buffer=b;f.type='lowpass';f.frequency.value=600;g.gain.value=.35;s.connect(f).connect(g).connect(a.destination);s.start(n)}catch(e){}}
+const buzz=p=>{if(S.vibrate&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}};
+
+/* ---------- Screen ---------- */
+const cv=$('c'),cx=cv.getContext('2d');let geo={s:10,x:0,y:0},col={},sel=null,beaconMode=null,paused=false,last=performance.now(),acc=0;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function theme(){document.documentElement.dataset.theme=S.theme;document.body.classList.toggle('scan',S.scan);col={bg:css('--bg'),fg:css('--fg'),dim:css('--dim'),low:css('--low'),warn:css('--warn'),bad:css('--bad')}}
+function size(){
+ if(!G)return;const m=M(),w=$('radarwrap'),land=matchMedia('(orientation:landscape) and (max-height:620px)').matches;
+ const W=w.clientWidth,H=land?w.clientHeight:Math.min(W*m.h/m.w,innerHeight*.48);
+ const s=Math.floor(Math.min(W/m.w,H/m.h)*10)/10,d=window.devicePixelRatio||1;
+ cv.style.width=(s*m.w)+'px';cv.style.height=(s*m.h)+'px';cv.style.margin='0 auto';
+ cv.width=Math.round(s*m.w*d);cv.height=Math.round(s*m.h*d);cx.setTransform(d,0,0,d,0,0);geo={s,x:0,y:0};draw();
+}
+const FONT='"Droid Sans Mono","Roboto Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace';
+function txt(t,x,y,c,scale=.8,bold=true,align='center'){const{s}=geo;cx.font=(bold?'bold ':'')+Math.max(7,s*scale)+'px '+FONT;cx.fillStyle=c;cx.textAlign=align;cx.textBaseline='middle';cx.fillText(t,x,y)}
+function draw(){
+ if(!G)return;const m=M(),{s}=geo,c=i=>(i+.5)*s;
+ cx.fillStyle=col.bg;cx.fillRect(0,0,s*m.w,s*m.h);
+ cx.fillStyle=col.low;for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++)cx.fillRect(c(x)-.75,c(y)-.75,1.5,1.5);
+ cx.strokeStyle=col.dim;cx.lineWidth=1;cx.strokeRect(.5,.5,s*m.w-1,s*m.h-1);
+ for(const[[x1,y1],[x2,y2]]of m.lines){const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));for(let i=0;i<=n;i++){const x=x1+Math.sign(x2-x1)*i,y=y1+Math.sign(y2-y1)*i;txt('+',c(x),c(y),col.dim,.6,false)}}
+ m.beacons.forEach((b,i)=>{txt('*',c(b[0])-s*.18,c(b[1]),col.fg,.75);txt(String(i),c(b[0])+s*.25,c(b[1])+s*.12,col.fg,.5)});
+ m.airports.forEach((a,i)=>{txt(APSYM[dirOf(a[2])],c(a[0])-s*.18,c(a[1]),col.fg,.75);txt(String(i),c(a[0])+s*.25,c(a[1])+s*.12,col.fg,.5)});
+ m.exits.forEach((e,i)=>{cx.fillStyle=col.low;cx.fillRect(e[0]*s+1,e[1]*s+1,s-2,s-2);txt(String(i),c(e[0]),c(e[1]),col.fg,.7)});
+ const sp=sel&&G.planes.find(p=>p.id===sel);
+ if(sp&&sp.delay){const b=m.beacons[sp.delay.b];cx.setLineDash([3,3]);cx.strokeStyle=col.dim;cx.beginPath();cx.moveTo(c(sp.x),c(sp.y));cx.lineTo(c(b[0]),c(b[1]));cx.stroke();cx.setLineDash([])}
+ if(sp&&!sp.holding){const d=sp.dest,t=d.k==='E'?m.exits[d.n]:m.airports[d.n];cx.strokeStyle=col.fg;cx.lineWidth=1.5;cx.strokeRect(t[0]*s+1,t[1]*s+1,s-2,s-2)}
+ const dz=danger(),blink=Math.floor(performance.now()/350)%2;
+ for(const p of G.planes){if(p.holding)continue;
+  const x=c(p.x),y=c(p.y),hot=dz.has(p.id),isSel=p.id===sel,cl=hot?(blink?col.warn:col.bad):col.fg;
+  cx.strokeStyle=cl;cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x+DX[p.dir]*s*.45,y+DY[p.dir]*s*.45);cx.lineTo(x+DX[p.dir]*s*.8,y+DY[p.dir]*s*.8);cx.stroke();
+  const k=s<16?1.25:1,bw=s*1.15*k,bh=s*1.05*k;               // small screens: planes a little larger than a square
+  if(isSel){cx.fillStyle=cl;cx.fillRect(x-bw/2,y-bh/2,bw,bh);txt(p.id,x-s*.14*k,y,col.bg,.9*k);txt(String(p.alt),x+s*.32*k,y+s*.2*k,col.bg,.6*k)}
+  else{cx.fillStyle=col.bg;cx.fillRect(x-bw/2,y-bh/2,bw,bh);cx.strokeStyle=cl;cx.lineWidth=1;cx.strokeRect(x-bw/2+.5,y-bh/2+.5,bw-1,bh-1);txt(p.id,x-s*.14*k,y,cl,.9*k);txt(String(p.alt),x+s*.32*k,y+s*.2*k,cl,.6*k)}
+ }
+}
+function stat(){
+ if(!G){$('stat').innerHTML='<b>atc</b>';return}
+ $('stat').innerHTML=`<span><b>${M().name}</b></span><span>Time <b>${G.t}</b></span><span>Safe <b>${G.safe}</b></span><span>Best <b>${Math.max(G.safe,(D.hi[G.map]||[])[0]?.safe||0)}</b></span>`;
+ const turns=S.speed==='turns';$('bplay').textContent=turns?'Next ▸':paused?'▶':'❚❚';$('bplay').setAttribute('aria-label',turns?'Next update':paused?'Resume':'Pause');
+}
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+function list(){
+ const L=$('list');if(!G){L.innerHTML='';return}
+ const dz=danger(),ps=[...G.planes].sort((a,b)=>a.id.toUpperCase()<b.id.toUpperCase()?-1:1);
+ if(!ps.length){L.innerHTML='<div class="empty">The sky is empty. Wait for the next plane.</div>';return}
+ L.innerHTML=ps.map(p=>{
+  let doing=p.holding?`holding at A${p.from.n}`:`${ARROW[p.dir]}`;
+  if(p.talt!==p.alt)doing+=` · alt→${p.talt}`;
+  if(p.tdir!==null)doing+=` · turn ${ARROW[p.tdir]}`;
+  if(p.circle)doing+=` · circling ${p.circle<0?'left':'right'}`;
+  if(p.delay)doing+=` · at *${p.delay.b}: ${p.delay.circle?'circle '+(p.delay.circle<0?'left':'right'):'turn '+ARROW[p.delay.dir]}`;
+  const lowF=p.fuel<=15;
+  return `<button data-id="${p.id}" class="${p.id===sel?'sel':''} ${dz.has(p.id)||lowF?'warn':''}"><b>${p.id}${p.alt}</b><span>→ ${destName(p.dest)}<br><span class="sub">${doing}</span></span><span class="sub">${p.jet?'jet':'prop'}<br>fuel ${p.fuel}${lowF?'!':''}</span></button>`}).join('');
+}
+function controls(){
+ const p=G&&sel&&G.planes.find(q=>q.id===sel);
+ if(sel&&!p)sel=null;
+ $('who').innerHTML=p?`Plane <b>${p.id}</b>, altitude ${p.alt}${p.talt!==p.alt?'→'+p.talt:''}, ${p.holding?'holding':'heading '+ARROW[p.dir]} · to ${destName(p.dest)}${beaconMode!=null?` · <b>at beacon ${beaconMode}</b>`:''}`:'Tap a plane on the radar or in the list.';
+ const tgt=p?(p.delay&&beaconMode!=null?p.delay.dir:p.tdir??(p.circle?-1:p.dir)):-1;
+ [...$('compass').children].forEach(b=>{const d=+b.dataset.d;b.disabled=!p||p.holding&&d!==-1||!p&&true;b.classList.toggle('aan',!!p&&d>=0&&d===tgt&&!p.holding)});
+ [...$('alts').children].forEach(b=>{const a=+b.dataset.a;b.disabled=!p;b.classList.toggle('aan',!!p&&a===p.talt);b.classList.toggle('now',!!p&&a===p.alt)});
+ const nb=G?M().beacons.length:0;
+ $('extra').innerHTML=`<button data-x="cl">⟲ Circle left</button><button data-x="cr">⟳ Circle right</button>`+
+  Array.from({length:nb},(_,i)=>`<button data-x="b${i}" class="${beaconMode===i?'aan':''}">At beacon *${i}</button>`).join('')+(nb%2?'<button data-x="none" disabled></button>':'');
+ for(const b of $('extra').children){if(!b.dataset.x||b.dataset.x==='none')continue;b.disabled=!p||p.holding;if(b.dataset.x==='cl'&&p&&p.circle<0)b.classList.add('aan');if(b.dataset.x==='cr'&&p&&p.circle>0)b.classList.add('aan')}
+}
+function refresh(){stat();list();controls();draw()}
+
+/* ---------- Clock ---------- */
+function step(){
+ if(!G||G.over)return;
+ const ev=tick();
+ for(const e of ev){
+  if(e.k==='safe'){say(`Plane ${e.p.id} ${e.how}. Well done.`);beep(660,.08);setTimeout(()=>beep(990,.1),90);if(sel===e.p.id)sel=null}
+  else if(e.k==='new'){say(`New plane ${e.p.id}${e.p.holding?` waiting at airport ${e.p.from.n}`:` entering at exit ${e.p.from.n}`}, cleared for ${destName(e.p.dest)}.`);beep(1200,.05,1200,'sine',.05)}
+  else if(e.k==='beacon'){say(`Plane ${e.p.id} reached beacon *${M().beacons.findIndex(b=>b[0]===e.p.x&&b[1]===e.p.y)} and turns.`)}
+  else if(e.k==='crash'){gameOver(e.msg)}
+ }
+ if(!G.over&&!ev.length&&danger().size)say('Conflict alert: planes close at nearly the same altitude!',true);
+ else if(!G.over&&!ev.length&&$('msg').className)say('');
+ save();refresh();
+}
+function gameOver(msg){
+ say(msg,true);boom();buzz([120,60,300]);document.body.classList.add('boom');setTimeout(()=>document.body.classList.remove('boom'),450);
+ const e={safe:G.safe,t:G.t,msg,date:new Date().toLocaleDateString('en-GB')};
+ const l=D.hi[G.map]=[...(D.hi[G.map]||[]),e].sort((a,b)=>b.safe-a.safe||a.t-b.t).slice(0,10);G.rank=l.indexOf(e)+1;
+ save();refresh();setTimeout(()=>{if(G&&G.over)openPanel('over')},1300);
+}
+function loop(now){
+ const dt=Math.min(1000,now-last);last=now;
+ const live=G&&!G.over&&!paused&&S.speed!=='turns'&&$('paneel').hidden&&!document.hidden;
+ if(live){acc+=dt;const ms=M().update*1000*SPEED[S.speed];if(acc>=ms){acc=0;step()}$('bar').firstChild.style.width=(acc/ms*100)+'%'}
+ else $('bar').firstChild.style.width=S.speed==='turns'&&G&&!G.over?'100%':'0';
+ if(G&&danger().size)draw();
+ requestAnimationFrame(loop);
+}
+
+/* ---------- Touch controls ---------- */
+const sp=()=>G&&sel&&G.planes.find(p=>p.id===sel);
+$('compass').innerHTML=[7,0,1,6,-1,2,5,4,3].map(d=>`<button data-d="${d}" aria-label="${d<0?'Keep course':'Turn '+DIRK[d]}">${d<0?'·':ARROW[d]}</button>`).join('');
+$('alts').innerHTML=Array.from({length:10},(_,a)=>`<button data-a="${a}">${a}</button>`).join('');
+$('compass').onclick=e=>{const b=e.target.closest('button');const p=sp();if(!b||!p)return;const d=+b.dataset.d;
+ if(d<0){cmdKeep(p);beaconMode=null;say(`${p.id}: keep course.`)}else{cmdTurn(p,d,beaconMode);say(`${p.id}: turn ${ARROW[d]}${beaconMode!=null?' at beacon *'+beaconMode:''}.`);beaconMode=null}
+ click();save();refresh()};
+$('alts').onclick=e=>{const b=e.target.closest('button');const p=sp();if(!b||!p)return;cmdAlt(p,+b.dataset.a);say(`${p.id}: altitude ${p.talt}${p.holding&&p.talt>0?', cleared for take-off':''}.`);click();save();refresh()};
+$('extra').onclick=e=>{const b=e.target.closest('button');const p=sp();if(!b||!p||!b.dataset.x)return;const x=b.dataset.x;
+ if(x==='cl'||x==='cr'){cmdCircle(p,x==='cl'?-1:1,beaconMode);say(`${p.id}: circle ${x==='cl'?'left':'right'}${beaconMode!=null?' at beacon *'+beaconMode:''}.`);beaconMode=null}
+ else{const n=+x.slice(1);beaconMode=beaconMode===n?null:n;if(beaconMode!=null)say(`Now choose a turn or circle for ${p.id} at beacon *${n}.`)}
+ click();save();refresh()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;select(b.dataset.id)};
+function select(id){sel=sel===id?null:id;beaconMode=null;click();refresh()}
+const click=()=>{beep(800,.015,800,'square',.02);buzz(8)};
+cv.addEventListener('pointerup',e=>{if(!G)return;const r=cv.getBoundingClientRect(),gx=(e.clientX-r.left)/geo.s-.5,gy=(e.clientY-r.top)/geo.s-.5;
+ let best=null,bd=1.6;for(const p of G.planes){if(p.holding)continue;const d=Math.hypot(p.x-gx,p.y-gy);if(d<bd){bd=d;best=p}}
+ if(best)select(best.id)});
+$('bplay').onclick=()=>{if(!G||G.over){openPanel(G&&G.over?'over':'start');return}
+ if(S.speed==='turns'){step();return}paused=!paused;acc=0;say(paused?'Paused. The clock stops; you can still give orders.':'');stat()};
+$('bmenu').onclick=()=>openPanel('menu');
+addEventListener('resize',size);new ResizeObserver(size).observe($('radarwrap'));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&!G.over&&S.speed!=='turns'){paused=true;stat()}});
+
+/* ---------- Keyboard: the original command line ---------- */
+let typed='';
+function showTyped(){const t=$('typed');t.hidden=!typed;t.textContent='> '+typed}
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(!$('paneel').hidden){if(e.key==='Escape')closePanel();return}
+ if(!G||G.over)return;
+ if(e.key==='Enter'){e.preventDefault();if(typed){const r=parse(typed);say(r,/^(There|Type|Commands|Altitude:|Turn:|Circle:)|holding/.test(r));typed='';save();refresh()}else $('bplay').click();showTyped();return}
+ if(e.key==='Escape'){typed='';showTyped();return}
+ if(e.key==='Backspace'){typed=typed.slice(0,-1);showTyped();return}
+ if(e.key===' '&&!typed){e.preventDefault();$('bplay').click();return}
+ if(e.key.length===1&&/[a-zA-Z0-9@+\- ]/.test(e.key)&&typed.length<12){e.preventDefault();typed+=e.key;if(typed.length===1){const p=G.planes.find(q=>q.id.toLowerCase()===e.key.toLowerCase());if(p){sel=p.id;refresh()}}showTyped()}
+});
+
+/* ---------- Panels ---------- */
+/* In the app (file:) the Android back button closes a panel through the history. */
+const H=location.protocol==='file:';let inHist=false,cur='';
+const pbtn=(id,t,c='')=>`<button data-do="${id}" class="${c}">${t}</button>`;
+const pick=(k,v,t,u)=>`<button data-set="${k}:${v}" class="${String(S[k])===String(v)?'aan':''}">${t}${u?`<small>${u}</small>`:''}</button>`;
+const mapPick=()=>`<div class="keus">${Object.entries(MAPS).map(([k,m])=>`<button data-start="${k}" class="${S.map===k?'aan':''}">${m.name}<small>${m.info}</small></button>`).join('')}</div>`;
+const hiTable=k=>{const l=D.hi[k]||[];return l.length?'<table>'+l.map((e,i)=>`<tr><td>${i+1}. ${e.safe} safe<br><small style="color:var(--dim)">${e.msg}</small></td><td>${e.t} updates<br><small style="color:var(--dim)">${e.date}</small></td></tr>`).join('')+'</table>':'<p>No games yet.</p>'};
+const P={
+ start:()=>`<h1>AIR TRAFFIC CONTROLLER</h1><p>Guide every plane to its exit or airport. Choose an airspace:</p>${mapPick()}${pbtn('help','How to play','vol')}`,
+ menu:()=>`<h1>ATC</h1>${G&&!G.over?pbtn('close','Continue','vol'):''}<h2>New game</h2>${mapPick()}
+ <div class="rij" style="margin-top:8px">${pbtn('help','How to play')}${pbtn('scores','Scores')}</div>
+ <h2>Clock</h2><div class="rij">${[['relaxed','Relaxed','slower updates'],['normal','Normal','as in the original'],['fast','Fast','quicker updates'],['turns','Turn-based','tap Next ▸ to advance']].map(a=>pick('speed',a[0],a[1],a[2])).join('')}</div>
+ <h2>Screen</h2><div class="rij">${[['green','Green'],['amber','Amber'],['white','White'],['c64','C64']].map(a=>pick('theme',a[0],a[1])).join('')}</div>
+ <h2>Effects</h2><div class="rij">${[['scan','Scanlines'],['sound','Sound'],['vibrate','Vibration']].map(a=>`<button data-tog="${a[0]}" class="${S[a[0]]?'aan':''}">${a[1]}: ${S[a[0]]?'on':'off'}</button>`).join('')}</div>
+ <p style="color:var(--dim)">Based on atc, the Air Traffic Controller game by Ed James (UC Berkeley, 1987) from the BSD games.</p>`,
+ help:()=>`<h1>HOW TO PLAY</h1>
+ <p>You are the controller of a square of airspace. Planes appear at the exits along the edge and at the airports. Each must reach its destination safely: an <b>exit</b> at altitude <b>9</b>, or an <b>airport</b> at altitude <b>0</b>, flying in the airport's direction. The game ends at the first mistake. Your score is the number of planes you brought home.</p>
+ <h2>The radar</h2><pre>A5   plane A at 5,000 feet (the tick shows its heading)
+*0   beacon 0
+^1   airport 1; land and take off going ^ (north)
+ 3   exit 3 on the edge
+ +   airway (just a guide)</pre>
+ <p><b>Capitals are jets</b> and move every update. <b>Lower case planes are props</b> and move every other update. Fuel runs out after a while. A plane waiting at an airport stays on the ground until you give it an altitude.</p>
+ <h2>Orders</h2><p>Tap a plane on the radar or in the list. Then:</p>
+ <p><b>Altitude 0–9</b>: the plane climbs or descends one step per move.<br><b>Compass</b>: turn to a heading. Planes turn at most 90° per move. The dot keeps the current course and cancels a pending order.<br><b>Circle</b>: keep turning, a tight holding pattern.<br><b>At beacon</b>: first tap a beacon, then a turn or circle. The order waits until the plane reaches that beacon.</p>
+ <h2>Mistakes</h2><p>Two planes within one square of each other at the same altitude collide. A plane at altitude 0 away from its airport crashes. Leaving the edge anywhere but at the right exit at altitude 9, landing at the wrong airport or the wrong way, or running out of fuel all end the game. Planes in danger blink.</p>
+ <h2>Keyboard</h2><p>On a tablet or computer you can type the original commands and press Enter: <b>a a 5</b> (plane a to altitude 5), <b>b a c2</b> / <b>b a d2</b> (climb / descend 2), <b>c t e</b> (turn to e: w e d c x z a q are the eight headings around s), <b>c t l</b> / <b>r</b> (45° left/right), <b>L</b> / <b>R</b> (90°), <b>d c l</b> (circle left), and add <b>a b1</b> to wait for beacon 1. Space pauses.</p>
+ <h2>Clock</h2><p>The radar updates every few seconds. Use pause at any time; you can still give orders while paused. In <b>turn-based</b> mode the clock only moves when you tap <b>Next ▸</b>.</p>${pbtn(G&&!G.over?'menu':'start','Back','vol')}`,
+ scores:()=>{const s=D.st;return`<h1>SCORES</h1>${Object.entries(MAPS).map(([k,m])=>`<h2>${m.name}</h2>${hiTable(k)}`).join('')}
+ <h2>All games together</h2><table>${[['Games',s.games],['Planes brought home',s.safe],['Updates controlled',s.updates]].map(r=>`<tr><td>${r[0]}</td><td>${r[1].toLocaleString('en-US')}</td></tr>`).join('')}</table>${pbtn(G&&!G.over?'menu':'start','Back','vol')}`},
+ over:()=>`<h1>GAME OVER</h1><p class="big">${G.over.msg}</p><table><tr><td>Airspace</td><td>${M().name}</td></tr><tr><td>Planes safe</td><td>${G.safe}</td></tr><tr><td>Time</td><td>${G.t} updates</td></tr></table>
+ ${G.rank===1&&G.safe?'<p><b>A new best for this airspace!</b></p>':G.rank&&G.safe?`<p>Number ${G.rank} on the ${M().name} list.</p>`:''}
+ <button data-start="${G.map}" class="vol">Play ${M().name} again</button>${pbtn('start','Another airspace','vol')}${pbtn('scores','Scores','vol')}<h2>Best on ${M().name}</h2>${hiTable(G.map)}`
+};
+function openPanel(n){cur=n;const p=$('paneel');p.firstElementChild.innerHTML=P[n]();if(p.hidden){p.hidden=false;p.scrollTop=0;if(H&&!inHist){history.pushState({p:1},'');inHist=true}}else if(openPanel.last!==n)p.scrollTop=0;openPanel.last=n;acc=0}
+function closePanel(fromPop){const p=$('paneel');if(p.hidden)return;if(!G||G.over){if(cur!=='start'&&cur!=='over'){openPanel(G&&G.over?'over':'start');if(fromPop&&H&&!inHist){history.pushState({p:1},'');inHist=true}}return}
+ p.hidden=true;cur='';if(inHist){inHist=false;if(!fromPop)history.back()}last=performance.now();acc=0}
+addEventListener('popstate',()=>{if(!inHist)return;inHist=false;closePanel(true)});
+$('paneel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;beep(700,.02,700,'square',.02);
+ if(b.dataset.start){S.map=b.dataset.start;newGame(S.map);sel=null;beaconMode=null;paused=false;save();
+  const p=$('paneel');p.hidden=true;cur='';if(inHist){inHist=false;history.back()}
+  theme();size();refresh();say(`${M().name} airspace. First plane: ${G.planes[0]?.id||'—'}. Tap it to give orders.`);acc=0;last=performance.now();return}
+ if(b.dataset.set){const[k,v]=b.dataset.set.split(':');S[k]=v}
+ else if(b.dataset.tog)S[b.dataset.tog]=!S[b.dataset.tog];
+ else{const d=b.dataset.do;if(d==='close')closePanel();else openPanel(d);return}
+ save();theme();openPanel(cur);stat()});
+
+theme();
+if(G){paused=true;size();refresh();say('Welcome back, controller. Paused: tap ▶ to resume.')}
+else{refresh();openPanel('start')}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
